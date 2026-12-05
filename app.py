@@ -88,6 +88,11 @@ def clip():
         return jsonify(error=str(e)[:200]), 500
 
 
+@app.get("/")
+def home():
+    return send_from_directory(os.path.dirname(os.path.abspath(__file__)), "index.html")
+
+
 @app.get("/files/<job>/<name>")
 def files(job, name):
     return send_from_directory(os.path.join(OUT, job), name)

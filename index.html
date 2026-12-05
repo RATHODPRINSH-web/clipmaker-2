@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Clip Maker</title>
+<style>
+:root{--bg:#eef1f6;--card:#fff;--ink:#14182b;--mute:#5d6580;--line:#d3d9e6;--acc:#e4372c;--accink:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171b2e;--card:#20253c;--ink:#eef1fa;--mute:#9aa3c2;--line:#323959;--acc:#ff5a4d;--accink:#14182b}}
+:root[data-theme="dark"]{--bg:#171b2e;--card:#20253c;--ink:#eef1fa;--mute:#9aa3c2;--line:#323959;--acc:#ff5a4d;--accink:#14182b}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Trebuchet MS",system-ui,sans-serif;padding:20px 16px 40px}
+main{max-width:560px;margin:0 auto}
+h1{font:800 34px/1.1 Georgia,serif;margin:8px 0 6px}
+.sub{color:var(--mute);margin:0 0 20px}
+.strip{display:flex;gap:4px;margin:0 0 16px}
+.strip i{flex:1;height:10px;background:var(--line);border-radius:2px}
+.strip i:nth-child(3){flex:2;background:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+label{display:block;font-weight:700;margin:0 0 6px}
+input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.chip{flex:1;min-width:64px;padding:10px 6px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-weight:700;text-align:center;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.go{width:100%;padding:14px;border:0;border-radius:12px;background:var(--acc);color:var(--accink);font:800 17px inherit;font-family:inherit;cursor:pointer}
+.go:disabled{opacity:.6}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.msg{margin:12px 0;color:var(--mute)}
+.err{color:var(--acc);font-weight:700}
+.clip video{width:100%;max-height:420px;background:#000;border-radius:10px}
+.clip h3{margin:10px 0 2px;font-size:17px}
+.meta{color:var(--mute);font-size:14px;margin:0 0 10px}
+.dl{display:inline-block;padding:10px 14px;border-radius:10px;border:1px solid var(--acc);color:var(--acc);font-weight:700;text-decoration:none}
+details{margin-top:6px;color:var(--mute);font-size:14px}
+small{color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>Clip Maker</h1>
+<p class="sub">YouTube link daalo. Viral moments dhundh kar clips ban jayenge.</p>
+<div class="strip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+
+<div class="card">
+  <label for="url">YouTube video link</label>
+  <input id="url" type="url" inputmode="url" placeholder="https://youtube.com/watch?v=...">
+  <p style="margin:16px 0 6px"><label>Video size</label></p>
+  <div class="row" id="ratios">
+    <button class="chip" data-r="9:16" aria-pressed="true">9:16</button>
+    <button class="chip" data-r="1:1" aria-pressed="false">1:1</button>
+    <button class="chip" data-r="4:5" aria-pressed="false">4:5</button>
+    <button class="chip" data-r="16:9" aria-pressed="false">16:9</button>
+  </div>
+  <small>Default 9:16 (Shorts, Reels).</small>
+  <p style="margin:16px 0 6px"><label for="count">Kitne clips chahiye</label></p>
+  <select id="count"><option>3</option><option selected>5</option><option>8</option></select>
+  <p style="margin:12px 0 0"><small>Sirf apne ya permission wale videos use karo.</small></p>
+</div>
+
+<button class="go" id="go">Clips banao</button>
+<div class="msg" id="msg" role="status"></div>
+<div id="out"></div>
+
+<details class="card">
+  <summary>Server settings (zaroori nahi)</summary>
+  <p>Backend (app.py) jahan chal raha hai uska link:</p>
+  <input id="api" type="url" placeholder="https://your-app.onrender.com">
+</details>
+</main>
+
+<script>
+var ratio="9:16";
+var $=function(i){return document.getElementById(i)};
+try{var s=localStorage.getItem("cm_api");if(s)$("api").value=s}catch(e){}
+$("api").addEventListener("change",function(){try{localStorage.setItem("cm_api",$("api").value.trim())}catch(e){}});
+$("ratios").addEventListener("click",function(e){
+  var b=e.target.closest(".chip");if(!b)return;
+  ratio=b.dataset.r;
+  document.querySelectorAll(".chip").forEach(function(c){c.setAttribute("aria-pressed",c===b)});
+});
+function esc(t){var d=document.createElement("div");d.textContent=t;return d.innerHTML}
+function fmt(s){s=Math.round(s);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
+$("go").addEventListener("click",async function(){
+  var url=$("url").value.trim(),api=($("api").value.trim()||location.origin).replace(/\/$/,"");
+  var m=$("msg");m.className="msg";$("out").innerHTML="";
+  if(!/^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(url)){m.className="msg err";m.textContent="Sahi YouTube link daalo.";return}
+  $("go").disabled=true;m.textContent="Video le rahe hain aur viral moments dhundh rahe hain. 2 se 5 minute lag sakte hain...";
+  try{
+    var r=await fetch(api+"/clip",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:url,ratio:ratio,count:+$("count").value})});
+    var d=await r.json();
+    if(!r.ok)throw new Error(d.error||"Server error");
+    m.textContent=d.clips.length+" clips ready.";
+    $("out").innerHTML=d.clips.map(function(c){
+      var u=api+c.file;
+      return '<div class="card clip"><video controls playsinline preload="metadata" src="'+esc(u)+'"></video><h3>'+esc(c.title)+'</h3><p class="meta">'+fmt(c.start)+' se '+fmt(c.end)+' | '+esc(c.reason||"")+'</p><a class="dl" href="'+esc(u)+'" download>Download</a></div>';
+    }).join("");
+  }catch(e){m.className="msg err";m.textContent="Nahi ho paya: "+e.message}
+  $("go").disabled=false;
+});
+</script>
+</body>
+</html>
